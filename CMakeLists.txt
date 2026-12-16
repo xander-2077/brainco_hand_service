@@ -47,6 +47,16 @@ link_libraries(
   bc_stark_sdk
 )
 
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
+# Keep builds away from the systemd entry point in the source tree.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 add_executable(brainco_hand_server main.cpp)
 add_executable(test_brainco_hand_server test/test_brainco_hand_server.cpp)
+set_target_properties(brainco_hand_server PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+install(TARGETS brainco_hand_server RUNTIME DESTINATION bin)
+install(FILES "lib/${CMAKE_SYSTEM_PROCESSOR}/libbc_stark_sdk.so" DESTINATION lib)
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(touch_fixture test/touch_fixture.cpp)
+  add_test(NAME touch_wire_format COMMAND python3
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/check_fixture.py" $<TARGET_FILE:touch_fixture>)
+endif()

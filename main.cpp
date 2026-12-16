@@ -1,4 +1,5 @@
 #include "stark-sdk.h"
+#include "tactile.hpp"
 #include "param.h"
 
 #include "dds/Publisher.h"
@@ -128,7 +129,7 @@ void update_finger(DeviceHandler* handle, uint8_t slave_id,
 }
 
 // Worker thread for each hand
-void hand_worker(DeviceHandler* handle, uint8_t slave_id, const std::string& ns) {
+void hand_worker(DeviceHandler* handle, uint8_t slave_id, const std::string& ns, StarkHardwareType hw) {
     spdlog::info("🚀 Starting worker for {} (slave {})", ns, (int)slave_id);
 
     // DDS setup
@@ -139,9 +140,14 @@ void hand_worker(DeviceHandler* handle, uint8_t slave_id, const std::string& ns)
     auto lowstate = std::make_unique<unitree::robot::RealTimePublisher<unitree_go::msg::dds_::MotorStates_>>("rt/brainco/" + ns + "/state");
     lowstate->msg_.states().resize(6);
 
+    std::unique_ptr<TactilePublisher> tactile;
+    if (hw == STARK_HARDWARE_TYPE_REVO2_TOUCH)
+        tactile = std::make_unique<TactilePublisher>(handle, slave_id, ns);
+
     while (running) {
         auto start_time = std::chrono::high_resolution_clock::now();
         update_finger(handle, slave_id, lowcmd.get(), lowstate.get(), ns);
+        if (tactile) tactile->poll(handle, slave_id);
         auto elapsed_us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - start_time).count();
         int sleep_us = 10000 - static_cast<int>(elapsed_us); // 100Hz
         if (sleep_us > 0) std::this_thread::sleep_for(std::chrono::microseconds(sleep_us));
@@ -169,8 +175,8 @@ int main(int argc, char** argv) {
     HandConnection right_conn = find_hand(available_ports, R_id, {SkuType::SKU_TYPE_SMALL_RIGHT, SkuType::SKU_TYPE_MEDIUM_RIGHT}, "right");
 
     std::thread left_thread, right_thread;
-    if (left_conn.handle)  left_thread  = std::thread(hand_worker, left_conn.handle, L_id, "left");
-    if (right_conn.handle) right_thread = std::thread(hand_worker, right_conn.handle, R_id, "right");
+    if (left_conn.handle)  left_thread  = std::thread(hand_worker, left_conn.handle, L_id, "left", left_conn.info->hardware_type);
+    if (right_conn.handle) right_thread = std::thread(hand_worker, right_conn.handle, R_id, "right", right_conn.info->hardware_type);
 
     if (left_thread.joinable())  left_thread.join();
     if (right_thread.joinable()) right_thread.join();
