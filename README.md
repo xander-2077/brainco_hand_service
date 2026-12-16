@@ -1,3 +1,7 @@
+**Revo2 Touch fork** · [Jetson build, deployment and rollback](docs/deployment.md) · [DDS protocol](docs/dds_protocol.md)
+
+Use the linked guide for deployment. The following upstream examples cover manual testing with the service stopped.
+
 <div align="center">
   <h1 align="center">
     <a href="https://www.unitree.com" target="_blank">Brainco Hand Service</a>
@@ -40,7 +44,7 @@ In this repository, we convert serial messages into DDS messages so they can be 
 # at user development computing unit PC2 (NVIDIA Jetson Orin NX board)
 sudo apt install libspdlog-dev libfmt-dev
 cd ~
-git clone https://github.com/unitreerobotics/brainco_hand_service
+git clone -b dev_revo2_touch https://github.com/xander-2077/brainco_hand_service
 cd brainco_hand_service
 mkdir build && cd build
 cmake ..
@@ -50,7 +54,7 @@ make -j6
 # 2. 🚀 Launch
 
 ```bash
-cd ~/brainco_hand_service/bin
+cd ~/brainco_hand_service/build/bin
 # Run `sudo ././brainco_hand_server -h` for details. The output will be:
 # Unitree Brainco Hand Service:
 #  -h [ --help ]                  produce help message
@@ -68,24 +72,13 @@ sudo ./brainco_hand_server
 # Normally, you should see the dexterous hand repeatedly perform the actions of making a fist and opening.
 
 # test left side
-cd ~/brainco_hand_service/bin
+cd ~/brainco_hand_service/build/bin
 sudo ./test_brainco_hand_server
 # or test right side
 sudo ./test_brainco_hand_server right
 ```
 
-# 3. 🚀🚀🚀 Automatic Startup Service
-
-After completing the above setup and configuration, and successfully testing test_brainco_hand_server, you can configure the test_brainco_hand_server to start automatically on system boot by running the following script:
-
-```bash
-cd ~/brainco_hand_service
-bash setup_autostart.sh
-```
-
-Follow the prompts in the script to complete your configuration.
-
-
+# 3. [Deployment](docs/deployment.md)
 
 # ❓ FAQ
 

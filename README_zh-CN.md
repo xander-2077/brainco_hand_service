@@ -1,3 +1,7 @@
+**Revo2 Touch 分支** · [Jetson 构建、部署与回滚](docs/deployment.md) · [DDS 协议](docs/dds_protocol.md)
+
+部署请使用上述指南。下文手动测试示例仅限服务停止且双手可安全运动时使用。
+
 <div align="center">
   <h1 align="center">
     <a href="https://www.unitree.com" target="_blank">Brainco Hand Service</a>
@@ -42,7 +46,7 @@ G1 可以搭载[强脑科技](https://www.brainco.cn)的 [第二代仿生灵巧�
 # 在用户开发计算单元 PC2（NVIDIA Jetson Orin NX 板）上
 sudo apt install libspdlog-dev libfmt-dev
 cd ~
-git clone https://github.com/unitreerobotics/brainco_hand_service
+git clone -b dev_revo2_touch https://github.com/xander-2077/brainco_hand_service
 cd brainco_hand_service
 mkdir build && cd build
 cmake ..
@@ -52,7 +56,7 @@ make -j6
 # 2. 🚀 启动
 
 ```bash
-cd ~/brainco_hand_service/bin
+cd ~/brainco_hand_service/build/bin
 # 运行 `sudo ./brainco_hand_server -h` 获取更多信息。输出如下：
 # Unitree Brainco Hand Service:
 #  -h [ --help ]                  显示帮助信息
@@ -70,24 +74,13 @@ sudo ./brainco_hand_server
 # 正常情况下，你会看到灵巧手反复做握拳和张开动作。
 
 # 测试左手
-cd ~/brainco_hand_service/bin
+cd ~/brainco_hand_service/build/bin
 sudo ./test_brainco_hand_server
 # 或测试右手
 sudo ./test_brainco_hand_server right
 ```
 
-# 3. 🚀🚀🚀 开机自启服务
-
-完成上述安装和配置，并成功运行 test_brainco_hand_server 后，你可以通过以下脚本将 test_brainco_hand_server 配置为系统开机自动启动：
-
-```bash
-cd ~/brainco_hand_service
-bash setup_autostart.sh
-```
-
-根据脚本提示完成配置即可。
-
-
+# 3. [部署与回滚](docs/deployment.md)
 
 # ❓ 常见问题
 
