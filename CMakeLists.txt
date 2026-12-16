@@ -67,4 +67,6 @@ if(BUILD_TESTING)
   add_executable(touch_fixture test/touch_fixture.cpp)
   add_test(NAME touch_wire_format COMMAND python3
     "${CMAKE_CURRENT_SOURCE_DIR}/test/check_fixture.py" $<TARGET_FILE:touch_fixture>)
+  add_test(NAME touch_freshness COMMAND python3 -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test/check_freshness.py")
 endif()

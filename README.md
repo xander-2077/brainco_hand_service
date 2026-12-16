@@ -30,12 +30,10 @@ In this repository, we convert serial messages into DDS messages so they can be 
 
 - Each hand uses its own USB serial port. The service detects the baud rate and Modbus slave ID at startup and identifies the side via SDK 2.1.0 `hand_type`.
 - Each hand uses `rt/brainco/{left,right}/cmd` and `/state`. Read the motor status code from `states[i].reserve[0]`. Revo2 Touch also publishes `/touch`.
-
 - Per hand, the service targets 50 Hz command writes, 100 Hz motor feedback and 50 Hz JSON touch feedback. See [SDK migration and latency results](docs/sdk_2_1_0.md).
+- In a [60-second test on a stationary G1](docs/sdk_2_1_0.md#g1-双手静态验收), both hands delivered 50 Hz touch messages. Individual fingertip sequence numbers changed about 47–48 times per second.
 - Position and commanded speed range from 0 to 1. Feedback speed and current range from -1 to 1.
-
 - It is recommended to set the speed of all fingers to 1.0.
-
 - The finger indices are mapped as follows: [Thumb, Thumb_aux, Index, Middle, Ring, Pinky].
 
 > Here is a similar project [unitree-g1-brainco-hand](https://github.com/BrainCoTech/unitree-g1-brainco-hand) you can refer to, which is adapted by BrainCoTech.
@@ -68,7 +66,7 @@ cd ~/brainco_hand_service/build/bin
 #  -n [ --network_interface ] arg dds network interface
 
 # start server
-sudo ./brainco_hand_server --network eth0
+sudo ./brainco_hand_server --network_interface eth0
 # Simplified (defaults apply)
 sudo ./brainco_hand_server
 
@@ -112,7 +110,7 @@ sudo ./test_brainco_hand_server right
    cd ~
    git clone https://github.com/unitreerobotics/unitree_sdk2
    cd unitree_sdk2
-   mkdir build & cd build
+   mkdir -p build && cd build
    cmake ..
    sudo make install
    ```

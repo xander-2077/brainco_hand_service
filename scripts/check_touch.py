@@ -6,12 +6,9 @@ import json
 import math
 from time import monotonic, sleep
 
-from unitree_sdk2py.core.channel import ChannelFactoryInitialize, ChannelSubscriber
-from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
-from unitree_sdk2py.idl.unitree_go.msg.dds_ import MotorStates_
-
 DIGITS = ("thumb", "index", "middle", "ring", "pinky")
 MOTOR_STATES = {0: "idle", 1: "running", 2: "stall", 3: "turbo", 255: "unknown"}
+STALE_SECONDS = 0.25
 
 
 def validate(rows):
@@ -35,6 +32,33 @@ def validate(rows):
                     raise ValueError(field)
 
 
+def gap_stats(times, start, end):
+    """Use window edges for the timeout, only complete intervals for P99."""
+    if not times:
+        return end - start, None
+    gaps = sorted(b - a for a, b in zip(times, times[1:]))
+    longest = max(times[0] - start, end - times[-1], gaps[-1] if gaps else 0)
+    p99 = gaps[math.ceil(0.99 * len(gaps)) - 1] if gaps else None
+    return longest, p99
+
+
+def sequence_stats(samples, start, end):
+    """Count observed changes, including wraparound, once per frame pair."""
+    changes = [t for (_, prev), (t, seq) in zip(samples, samples[1:]) if prev != seq]
+    # Include window edges in the watchdog even for a completely frozen digit.
+    edges = [start, *changes, end]
+    stale = any(b - a > STALE_SECONDS for a, b in zip(edges, edges[1:]))
+    if len(samples) < 2 or samples[-1][0] <= samples[0][0]:
+        return None, stale
+    span = samples[-1][0] - samples[0][0]
+    hz = len(changes) / span
+    repeats = 100 * (1 - len(changes) / (len(samples) - 1))
+    # The first observation is the baseline for the first measured interval.
+    updates = [samples[0][0], *changes]
+    longest = max((b - a for a, b in zip(updates, updates[1:])), default=None)
+    return (hz, repeats, longest), stale
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--net", required=True)
@@ -43,6 +67,10 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.seconds <= 120:
         parser.error("Choose a sampling time between 1 and 120 seconds")
+    from unitree_sdk2py.core.channel import ChannelFactoryInitialize, ChannelSubscriber
+    from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+    from unitree_sdk2py.idl.unitree_go.msg.dds_ import MotorStates_
+
     ChannelFactoryInitialize(0, args.net)
     readers = []
     samples = {}
@@ -65,10 +93,10 @@ def main():
     passed = True
     for topic, received in samples.items():
         data = [(t, m) for t, m in received if start <= t <= end]
-        times = [start] + [t for t, _ in data] + [end]
-        gap = max(b - a for a, b in zip(times, times[1:]))
-        print(f"{topic}: {len(data)/(end-start):.1f} Hz, max gap {gap*1000:.0f} ms")
-        if gap > 0.25 or not data:
+        gap, p99 = gap_stats([t for t, _ in data], start, end)
+        interval = "n/a" if p99 is None else f"{p99 * 1000:.3f} ms"
+        print(f"{topic}: {len(data) / (end - start):.2f} Hz, max gap {gap * 1000:.1f} ms, P99 {interval}")
+        if gap > STALE_SECONDS or not data:
             passed = False
         if topic.endswith("/state"):
             if any(len(m.states) != 6 or any(not s.reserve for s in m.states) for _, m in data):
@@ -83,9 +111,7 @@ def main():
                     print("  unexpected motor state codes:", sorted(invalid))
                     passed = False
             continue
-        previous = [None] * 5
-        updates = [0] * 5
-        advanced = [start] * 5
+        sequences = [[] for _ in DIGITS]
         errors = [Counter() for _ in DIGITS]
         for t, msg in data:
             try:
@@ -97,22 +123,20 @@ def main():
                 continue
             for i, row in enumerate(rows):
                 sequence, flags = divmod(row["status"], 256)
-                if t - advanced[i] > 0.25:
-                    errors[i]["stale"] += 1
-                if previous[i] is not None and sequence != previous[i]:
-                    advanced[i] = t
-                    updates[i] += 1
-                previous[i] = sequence
+                sequences[i].append((t, sequence))
                 if flags:
                     errors[i][hex(flags)] += 1
                 elif row["force3d"] is None or row["proximity"] is None:
                     errors[i]["missing"] += 1
-        if len(data) > 1 and data[-1][0] > data[0][0]:
-            span = data[-1][0] - data[0][0]
-            print("  observed sequence changes (Hz), thumb to pinky:", [round(n / span, 1) for n in updates])
-        for name, last, issues in zip(DIGITS, advanced, errors):
-            if end - last > 0.25:
-                issues["stale at end"] += 1
+        for name, sequence, issues in zip(DIGITS, sequences, errors):
+            stats, stale = sequence_stats(sequence, start, end)
+            if stats is not None:
+                hz, repeats, longest = stats
+                interval = "n/a" if longest is None else f"{longest * 1000:.2f} ms"
+                print(f"  {name}: {hz:.2f} Hz sequence changes, {repeats:.2f}% repeated, "
+                      f"max change gap {interval}")
+            if stale:
+                issues["stale"] += 1
             if issues:
                 print(f"  {name}: {dict(issues)}")
                 passed = False

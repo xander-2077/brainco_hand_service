@@ -32,12 +32,10 @@ G1 可以搭载[强脑科技](https://www.brainco.cn)的 [第二代仿生灵巧�
 
 * 每只手独占一个 USB 串口。启动时自动探测波特率和 Modbus 从站 ID，按 SDK 2.1.0 的 `hand_type` 判断左右手。
 * 每只手使用 `rt/brainco/{left,right}/cmd` 和 `/state`。电机运行状态见 `states[i].reserve[0]`。Revo2 Touch 另发 `/touch`。
-
 * 每手默认 50 Hz 写指令、100 Hz 读电机、50 Hz 读触觉。触觉沿用 JSON，详见 [SDK 迁移与延时实测](docs/sdk_2_1_0.md)。
+* [G1 双手静态验收](docs/sdk_2_1_0.md#g1-双手静态验收) 中，60 秒内每手触觉实收 50 Hz，逐指序号每秒变化约 47–48 次。
 * 位置和指令速度范围为 [0, 1]，反馈速度和电流范围为 [-1, 1]。
-
 * 推荐将所有手指速度都设置为 1.0。
-
 * 手指索引映射如下：[拇指、拇指副指、食指、中指、无名指、小指]。
 
 > 你还可以参考一个类似项目 [unitree-g1-brainco-hand](https://github.com/BrainCoTech/unitree-g1-brainco-hand)，该项目由 BrainCoTech 适配。
@@ -70,7 +68,7 @@ cd ~/brainco_hand_service/build/bin
 #  -n [ --network_interface ] arg 指定 DDS 网络接口
 
 # 启动服务
-sudo ./brainco_hand_server --network eth0
+sudo ./brainco_hand_server --network_interface eth0
 # 简化（使用默认配置）
 sudo ./brainco_hand_server
 
@@ -114,7 +112,7 @@ sudo ./test_brainco_hand_server right
    cd ~
    git clone https://github.com/unitreerobotics/unitree_sdk2
    cd unitree_sdk2
-   mkdir build & cd build
+   mkdir -p build && cd build
    cmake ..
    sudo make install
    ```
