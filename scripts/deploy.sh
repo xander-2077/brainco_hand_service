@@ -19,7 +19,7 @@ verify() {
 property() { systemctl show "$service" -p "$1" --value; }
 check_pid() {
     [[ $1 =~ ^[1-9][0-9]*$ && $(ps -p "$1" -o uid= | tr -d ' ') == "$UID" ]] || return 1
-    [[ $(ps -p "$1" -o args=) == "$2" ]] || return 1
+    [[ $(ps -ww -p "$1" -o args=) == "$2" ]] || return 1
     kill -0 "$1"
 }
 restart() {
@@ -80,6 +80,7 @@ pid=$(property MainPID)
 if [[ ! -L "$base/current" ]]; then
     # First adoption: snapshot the actual old executable and SDK before switching.
     check_pid "$pid" "$entry" || fail "Unexpected legacy process"
+    cmp -s scripts/launch.sh "$entry" && fail "Existing launcher without current release"
     legacy="legacy-$(sha256sum "$entry" | cut -c1-12)"
     tmp=$(mktemp -d "$base/.legacy.XXXXXXXX")
     mkdir "$tmp/bin" "$tmp/lib"
@@ -99,6 +100,8 @@ fi
 current=$(readlink "$base/current")
 [[ $current =~ ^[a-z0-9-]+$ ]] || fail "Invalid current release"
 cmp -s scripts/launch.sh "$entry" || fail "Unexpected service launcher"
+# A failed first adoption can leave the original executable running.
+if [[ $current == legacy-* ]] && check_pid "$pid" "$entry"; then old_exe=$entry; fi
 check_pid "$pid" "$old_exe" || fail "Process differs from current release"
 [[ $next != "$current" ]] || { echo "Already running $current"; exit 0; }
 verify "$base/$current"

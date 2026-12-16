@@ -29,8 +29,8 @@ SERVICE_FILE="/etc/systemd/system/$SERVICE_NAME"
 SCRIPT_BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin"
 echo "Script directory detected: $SCRIPT_BIN"
 
-if [ ! -d "$SCRIPT_BIN" ]; then
-    echo "Error: Script directory $SCRIPT_BIN does not exist."
+if [ ! -x "$SCRIPT_BIN/brainco_hand_server" ]; then
+    echo "Run scripts/build.sh and scripts/deploy.sh --prepare first."
     exit 1
 fi
 
@@ -77,8 +77,5 @@ echo "  sudo systemctl restart $SERVICE_NAME     # Restart service"
 echo "  sudo systemctl stop $SERVICE_NAME        # Stop service"
 echo "  sudo systemctl disable $SERVICE_NAME     # Disable auto-start on boot"
 echo ""
-echo "Now, You also could test the gripper server manually by running:"
-echo "  sudo $SCRIPT_BIN/test_brainco_hand_server right"
-echo "or"
-echo "  sudo $SCRIPT_BIN/test_brainco_hand_server left"
+echo "Check feedback from the PC with python scripts/check_touch.py --net <interface>"
 echo "================================================================"
