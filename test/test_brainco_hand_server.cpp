@@ -1,4 +1,6 @@
-#include "dds/Publisher.h"
+#include <unitree/robot/channel/channel_publisher.hpp>
+#include <array>
+#include <iostream>
 #include "dds/Subscription.h"
 #include <unitree/idl/go2/MotorCmds_.hpp>
 #include <unitree/idl/go2/MotorStates_.hpp>
@@ -11,9 +13,11 @@ int main(int argc, char** argv)
     unitree::robot::ChannelFactory::Instance()->Init(0, "");
 
     std::string ns = argc > 1 ? argv[1] : "left";
-    auto lowcmd = std::make_unique<unitree::robot::RealTimePublisher<unitree_go::msg::dds_::MotorCmds_>>("rt/brainco/"+ns+"/cmd");
-    lowcmd->msg_.cmds().resize(6);
-    for(auto & finger : lowcmd->msg_.cmds())
+    unitree::robot::ChannelPublisher<unitree_go::msg::dds_::MotorCmds_> lowcmd("rt/brainco/"+ns+"/cmd");
+    lowcmd.InitChannel();
+    unitree_go::msg::dds_::MotorCmds_ command;
+    command.cmds().resize(6);
+    for(auto & finger : command.cmds())
     {
         finger.dq() = 1.; // max speed
     }
@@ -26,9 +30,9 @@ int main(int argc, char** argv)
     {
         for(int i(0); i<6; i++)
         {
-            lowcmd->msg_.cmds()[i].q() = pos[i];
+            command.cmds()[i].q() = pos[i];
         }
-        lowcmd->unlockAndPublish();
+        lowcmd.Write(command);
     };
 
     while ( true)

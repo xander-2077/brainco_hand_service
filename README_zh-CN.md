@@ -1,4 +1,4 @@
-**Revo2 Touch 分支** · [Jetson 构建、部署与回滚](docs/deployment.md) · [DDS 协议](docs/dds_protocol.md)
+**Revo2 Touch 分支** · [Jetson 构建、部署与回滚](docs/deployment.md) · [DDS 协议](docs/dds_protocol.md) · [开发计划](TODO.md)
 
 部署请使用上述指南。下文手动测试示例仅限服务停止且双手可安全运动时使用。
 
@@ -30,9 +30,11 @@ G1 可以搭载[强脑科技](https://www.brainco.cn)的 [第二代仿生灵巧�
 
 在本仓库中，我们将串口消息转换成 DDS 消息，以便可以与 [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2) 或 [unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python) 配合使用。
 
-* 每只手（左或右）通过一个 USB-转-串口设备进行控制，并各自生成一对主题：`rt/brainco/(left or right)/(cmd or state)`。
+* 每只手独占一个 USB 串口。启动时自动探测波特率和 Modbus 从站 ID，按 SDK 2.1.0 的 `hand_type` 判断左右手。
+* 每只手使用 `rt/brainco/{left,right}/cmd` 和 `/state`。电机运行状态见 `states[i].reserve[0]`。Revo2 Touch 另发 `/touch`。
 
-* 手指的位置和速度都被归一化到 [0, 1] 的范围。
+* 每手默认 50 Hz 写指令、100 Hz 读电机、50 Hz 读触觉。触觉沿用 JSON，详见 [SDK 迁移与延时实测](docs/sdk_2_1_0.md)。
+* 位置和指令速度范围为 [0, 1]，反馈速度和电流范围为 [-1, 1]。
 
 * 推荐将所有手指速度都设置为 1.0。
 
@@ -61,6 +63,10 @@ cd ~/brainco_hand_service/build/bin
 # Unitree Brainco Hand Service:
 #  -h [ --help ]                  显示帮助信息
 #  -v [ --version ]               显示版本
+#  --port arg                     指定候选串口，可重复传入
+#  --touch-hz arg (=50)           触觉频率，可选 20、25、50 Hz
+#  --timing                       输出各项频率和循环工作耗时
+#  --quick-scan                   只探测 SDK 默认 ID，跳过完整扫描
 #  -n [ --network_interface ] arg 指定 DDS 网络接口
 
 # 启动服务

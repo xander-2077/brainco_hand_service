@@ -1,57 +1,35 @@
-name: CI Build for BrainCoHand
+name: CI Build for BrainCo Hand
 
 on:
   push:
-    branches: [ main ]
+    branches: [main, dev_revo2_touch]
   pull_request:
-    branches: [ main ]
+    branches: [main, dev_revo2_touch]
+
+permissions:
+  contents: read
 
 jobs:
   build-x86_64:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v3
-        with:
-          submodules: recursive
-
+      - uses: actions/checkout@v4
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential \
-            libboost-all-dev libyaml-cpp-dev libspdlog-dev libfmt-dev patchelf
-
-      - name: Download stark-serialport libs
+          sudo apt-get install -y cmake build-essential libboost-all-dev libyaml-cpp-dev libspdlog-dev libfmt-dev
+      - name: Install Unitree SDK2
         run: |
-          cd thirdparty/stark-serialport-example
-          chmod +x ./download-lib.sh
-          ./download-lib.sh
-
-      - name: Clone and install unitree_sdk2
-        run: |
-          git clone https://github.com/unitreerobotics/unitree_sdk2.git
-          cd unitree_sdk2
-          mkdir build && cd build
-          cmake .. -DBUILD_EXAMPLES=OFF
-          sudo make install
-
-      - name: Build binaries
-        run: |
-          mkdir -p build && cd build
-          cmake .. -DCMAKE_BUILD_TYPE=Release
-          make -j$(nproc)
-
-      - name: Copy binaries 
-        run: |
-          mkdir -p deploy/x86_64/bin
-          mkdir -p deploy/x86_64/lib
-          cp build/brainco_hand build/example_brainco_hand deploy/x86_64/bin/
-          cp thirdparty/stark-serialport-example/dist/shared/linux/libbc_stark_sdk.so deploy/x86_64/lib/
-          for exe in brainco_hand example_brainco_hand; do
-            patchelf --set-rpath "\$ORIGIN/../lib" deploy/x86_64/bin/$exe
-          done
-
-      - name: Upload deploy folder
-        uses: actions/upload-artifact@v4
+          git clone https://github.com/unitreerobotics/unitree_sdk2.git "$RUNNER_TEMP/unitree_sdk2"
+          cd "$RUNNER_TEMP/unitree_sdk2"
+          git checkout 63096d0ac0c5d2dec9d6e0c22cd5233410ca2f36
+          cmake -S . -B build -DBUILD_EXAMPLES=OFF
+          sudo cmake --install build
+          sudo ldconfig
+      - name: Build, test and package service
+        run: ./scripts/build.sh
+      - uses: actions/upload-artifact@v4
         with:
           name: brainco-x86_64
-          path: deploy/x86_64/
+          path: build/release-*/
+          if-no-files-found: error

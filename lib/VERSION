@@ -1,2 +1,5 @@
-[bc-stark-sdk] Version: v1.1.9
-Update Time: Thu Apr 16 08:29:30 PM CST 2026
+[bc-stark-sdk] Version: v2.1.0
+Source: https://app.brainco.cn/universal/bc-stark-sdk/libs/v2.1.0/
+Archive SHA-256:
+d827d89596b612588e5c07065ba0aefc445ee8148d7fa8ba0feab072b02dd5e8  linux.zip
+74e7a59f3e447b6cbbcf15eef644e5bde1c360361995f70ecbe9cd2cfcdf6568  linux-arm64.zip

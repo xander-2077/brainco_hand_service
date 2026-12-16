@@ -11,6 +11,7 @@ from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
 from unitree_sdk2py.idl.unitree_go.msg.dds_ import MotorStates_
 
 DIGITS = ("thumb", "index", "middle", "ring", "pinky")
+MOTOR_STATES = {0: "idle", 1: "running", 2: "stall", 3: "turbo", 255: "unknown"}
 
 
 def validate(rows):
@@ -37,6 +38,7 @@ def validate(rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--net", required=True)
+    parser.add_argument("--side", choices=("both", "left", "right"), default="both")
     parser.add_argument("--seconds", type=float, default=5)
     args = parser.parse_args()
     if not 1 <= args.seconds <= 120:
@@ -45,7 +47,7 @@ def main():
     readers = []
     samples = {}
     try:
-        for side in ("left", "right"):
+        for side in (("left", "right") if args.side == "both" else (args.side,)):
             for name, typ in (("state", MotorStates_), ("touch", String_)):
                 topic = f"rt/brainco/{side}/{name}"
                 samples[topic] = []
@@ -69,10 +71,20 @@ def main():
         if gap > 0.25 or not data:
             passed = False
         if topic.endswith("/state"):
-            if any(len(m.states) != 6 for _, m in data):
+            if any(len(m.states) != 6 or any(not s.reserve for s in m.states) for _, m in data):
+                print("  malformed motor state")
                 passed = False
+                continue
+            if data:
+                codes = [s.reserve[0] for s in data[-1][1].states]
+                print("  latest motor states:", [MOTOR_STATES.get(c, c) for c in codes])
+                invalid = {s.reserve[0] for _, m in data for s in m.states} - MOTOR_STATES.keys()
+                if invalid:
+                    print("  unexpected motor state codes:", sorted(invalid))
+                    passed = False
             continue
         previous = [None] * 5
+        updates = [0] * 5
         advanced = [start] * 5
         errors = [Counter() for _ in DIGITS]
         for t, msg in data:
@@ -89,11 +101,15 @@ def main():
                     errors[i]["stale"] += 1
                 if previous[i] is not None and sequence != previous[i]:
                     advanced[i] = t
+                    updates[i] += 1
                 previous[i] = sequence
                 if flags:
                     errors[i][hex(flags)] += 1
                 elif row["force3d"] is None or row["proximity"] is None:
                     errors[i]["missing"] += 1
+        if len(data) > 1 and data[-1][0] > data[0][0]:
+            span = data[-1][0] - data[0][0]
+            print("  observed sequence changes (Hz), thumb to pinky:", [round(n / span, 1) for n in updates])
         for name, last, issues in zip(DIGITS, advanced, errors):
             if end - last > 0.25:
                 issues["stale at end"] += 1

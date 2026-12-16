@@ -3,7 +3,6 @@
 #include "stark-sdk.h"
 #include <unitree/idl/ros2/String_.hpp>
 #include <unitree/robot/channel/channel_publisher.hpp>
-#include <chrono>
 #include <cmath>
 #include <locale>
 #include <memory>
@@ -44,28 +43,21 @@ inline std::string fingertip_json(const CTouchFingerData& sample) {
 }
 
 class TactilePublisher {
-    using Clock = std::chrono::steady_clock;
     using Message = std_msgs::msg::dds_::String_;
     unitree::robot::ChannelPublisher<Message> publisher;
-    Clock::time_point next;
 public:
-    TactilePublisher(DeviceHandler* handle, uint8_t id, const std::string& side)
+    explicit TactilePublisher(const std::string& side)
         : publisher("rt/brainco/" + side + "/touch") {
         publisher.InitChannel();
-        stark_enable_touch_sensor(handle, id, 0x1f);
-        next = Clock::now() + std::chrono::seconds(1);
     }
 
-    // Called only from the existing serial owner, after the motor update.
-    void poll(DeviceHandler* handle, uint8_t id) {
-        const auto now = Clock::now();
-        if (now < next) return;
-        next = now + std::chrono::milliseconds(50);
+    // Called only from the serial worker, after the motor update.
+    bool poll(DeviceHandler* handle, uint8_t id) {
         std::unique_ptr<CTouchFingerData, decltype(&free_touch_finger_data)> sample(
             stark_get_touch_status(handle, id), free_touch_finger_data);
-        if (!sample) return;
+        if (!sample) return false;
         Message msg;
         msg.data(fingertip_json(*sample));
-        publisher.Write(msg);
+        return publisher.Write(msg);
     }
 };

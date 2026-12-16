@@ -14,7 +14,35 @@ link_release() {
     mv -Tf "$temp" "$base/$2"
 }
 verify() {
-    (cd "$1" && sha256sum -c SHA256SUMS && LD_LIBRARY_PATH="$PWD/lib" bin/brainco_hand_server --version)
+    (cd "$1" && sha256sum -c SHA256SUMS && LD_BIND_NOW=1 LD_LIBRARY_PATH="$PWD/lib" bin/brainco_hand_server --version)
+}
+backup_legacy_sdk() {
+    # The source tree may already contain a different ABI after git pull.
+    # Copy the original mapping only if the file still matches the running process.
+    python3 - "$1" "$2" <<'PY'
+import os
+import pathlib
+import shutil
+import sys
+
+pid, destination = sys.argv[1:]
+path = os.getenv("LEGACY_SDK")
+if path:
+    shutil.copy2(path, destination)
+    sys.exit(0)
+for line in pathlib.Path(f"/proc/{pid}/maps").read_text().splitlines():
+    fields = line.split(None, 5)
+    if len(fields) != 6 or not fields[5].endswith("/libbc_stark_sdk.so"):
+        continue
+    with open(fields[5], "rb") as src:
+        stat = os.fstat(src.fileno())
+        device = tuple(int(part, 16) for part in fields[3].split(":"))
+        if device == (os.major(stat.st_dev), os.minor(stat.st_dev)) and int(fields[4]) == stat.st_ino:
+            with open(destination, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            sys.exit(0)
+sys.exit("Cannot verify the original SDK. Set LEGACY_SDK to the original backed-up library.")
+PY
 }
 property() { systemctl show "$service" -p "$1" --value; }
 check_pid() {
@@ -85,7 +113,7 @@ if [[ ! -L "$base/current" ]]; then
     tmp=$(mktemp -d "$base/.legacy.XXXXXXXX")
     mkdir "$tmp/bin" "$tmp/lib"
     cp -p "$entry" "$tmp/bin/"
-    cp -p "$repo/lib/$(uname -m)/$lib" "$tmp/lib/"
+    backup_legacy_sdk "$pid" "$tmp/lib/$lib"
     systemctl cat "$service" > "$tmp/brainco_hand.service"
     (cd "$tmp" && echo "$legacy" > REVISION && sha256sum REVISION bin/brainco_hand_server "lib/$lib" > SHA256SUMS)
     verify "$tmp"
@@ -116,4 +144,12 @@ if ! restart "$pid" "$old_exe" "$target"; then
     fi
     fail "Startup failed. Restored the release link to $current. Check systemctl status."
 fi
-echo "Active $next, previous $current. Verify both hands with scripts/check_touch.py on the PC."
+echo "Process active: $next, previous $current."
+if [[ -n ${VERIFY_DDS_NET:-} ]]; then
+    # A missing frame can be a network or sensor issue. Do not move the
+    # hands again by automatically restarting on a failed DDS check.
+    python3 scripts/check_touch.py --net "$VERIFY_DDS_NET" --side "${VERIFY_DDS_SIDE:-both}" --seconds 6 ||
+        fail "Process active, DDS check failed. Inspect logs before a manual rollback."
+else
+    echo "DDS not verified. Run scripts/check_touch.py on the PC."
+fi

@@ -1,4 +1,4 @@
-**Revo2 Touch fork** · [Jetson build, deployment and rollback](docs/deployment.md) · [DDS protocol](docs/dds_protocol.md)
+**Revo2 Touch fork** · [Jetson build, deployment and rollback](docs/deployment.md) · [DDS protocol](docs/dds_protocol.md) · [Development plan](TODO.md)
 
 Use the linked guide for deployment. The following upstream examples cover manual testing with the service stopped.
 
@@ -28,9 +28,11 @@ The dexterous hand is controlled via serial communication, and the manufacturer 
 
 In this repository, we convert serial messages into DDS messages so they can be used with [unitree_sdk2](https://github.com/unitreerobotics/unitree_sdk2) or [unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python).
 
-- Each hand (left or right) is controlled by a USB-to-serial device, and each generates a pair of topics: `rt/brainco/(left or right)/(cmd or state)`.
+- Each hand uses its own USB serial port. The service detects the baud rate and Modbus slave ID at startup and identifies the side via SDK 2.1.0 `hand_type`.
+- Each hand uses `rt/brainco/{left,right}/cmd` and `/state`. Read the motor status code from `states[i].reserve[0]`. Revo2 Touch also publishes `/touch`.
 
-- The position and speed of the fingers are normalized to the [0, 1] range.
+- Per hand, the service targets 50 Hz command writes, 100 Hz motor feedback and 50 Hz JSON touch feedback. See [SDK migration and latency results](docs/sdk_2_1_0.md).
+- Position and commanded speed range from 0 to 1. Feedback speed and current range from -1 to 1.
 
 - It is recommended to set the speed of all fingers to 1.0.
 
@@ -55,10 +57,14 @@ make -j6
 
 ```bash
 cd ~/brainco_hand_service/build/bin
-# Run `sudo ././brainco_hand_server -h` for details. The output will be:
+# Run `sudo ./brainco_hand_server -h` for details. The output will be:
 # Unitree Brainco Hand Service:
 #  -h [ --help ]                  produce help message
 #  -v [ --version ]               show version
+#  --port arg                     restrict scanning to this serial port (repeatable)
+#  --touch-hz arg (=50)           touch rate in Hz (20, 25 or 50)
+#  --timing                       log rates and loop work time
+#  --quick-scan                   only probe default IDs and skip the full scan
 #  -n [ --network_interface ] arg dds network interface
 
 # start server
